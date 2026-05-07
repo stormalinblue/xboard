@@ -704,44 +704,43 @@ void InitializeFonts(int clockFontPxlSize, int coordFontPxlSize, int fontPxlSize
 #endif
 }
 
-char * PrintArg(ArgType t) {
-    char * p = "";
+int PrintArg(char *out, int spaceLeft, ArgType t) {
     switch (t) {
     case ArgZ:
     case ArgInt:
-        p = " N";
-        break;
+        return snprintf(out, spaceLeft, " N");
+
     case ArgString:
-        p = " STR";
-        break;
+        return snprintf(out, spaceLeft, " STR");
+
     case ArgBoolean:
-        p = " TF";
-        break;
+        return snprintf(out, spaceLeft, " TF");
+
     case ArgSettingsFilename:
     case ArgBackupSettingsFile:
     case ArgFilename:
-        p = " FILE";
-        break;
+        return snprintf(out, spaceLeft, " FILE");
+
     case ArgX:
-        p = " Nx";
-        break;
+        return snprintf(out, spaceLeft, " Nx");
+
     case ArgY:
-        p = " Ny";
-        break;
+        return snprintf(out, spaceLeft, " Ny");
+
     case ArgAttribs:
-        p = " TEXTCOL";
+        return snprintf(out, spaceLeft, " TEXTCOL");
         break;
     case ArgColor:
-        p = " COL";
+        return snprintf(out, spaceLeft, " COL");
         break;
     case ArgFont:
-        p = " FONT";
+        return snprintf(out, spaceLeft, " FONT");
         break;
     case ArgBoardSize:
-        p = " SIZE";
+        return snprintf(out, spaceLeft, " SIZE");
         break;
     case ArgFloat:
-        p = " FLOAT";
+        return snprintf(out, spaceLeft, " FLOAT");
         break;
     case ArgTrue:
     case ArgFalse:
@@ -749,52 +748,68 @@ char * PrintArg(ArgType t) {
     case ArgNone:
     case ArgCommSettings:
     default:
+        return 0;
         break;
     }
-    return p;
 }
 
 void PrintOptions(void) {
     char buf[MSG_SIZ];
     int len = 0;
-    ArgDescriptor *q, *p = argDescriptors + 5;
+    int argIndex = 6;
+    ArgDescriptor *q, *p = argDescriptors + 6;
     printf("\nXBoard accepts the following options:\n"
            "(N = integer, TF = true or false, STR = text string, FILE = filename,\n"
            " Nx, Ny = relative coordinates, COL = color, FONT = X-font spec,\n"
            " SIZE = board-size spec(s)\n"
            " Within parentheses are short forms, or options to set to true or false.\n"
            " Persistent options (saved in the settings file) are marked with *)\n\n");
-    while (p->argName) {
-        if (p->argType == ArgCommSettings) {
-            p++;
+    while (argDescriptors[argIndex].argName != NULL) {
+        if (argDescriptors[argIndex].argType == ArgCommSettings) {
+            argIndex++;
             continue;
         }  // XBoard has no comm port
-        snprintf(buf + len, MSG_SIZ, "-%s%s", p->argName, PrintArg(p->argType));
-        if (p->save) {
+        len += snprintf(buf + len, MSG_SIZ - len, "-%s", argDescriptors[argIndex].argName);
+        len += PrintArg(buf + len, MSG_SIZ - len, argDescriptors[argIndex].argType);
+        if (argDescriptors[argIndex].save) {
             strcat(buf + len, "*");
+            len += 1;
         }
-        for (q = p + 1; q->argLoc == p->argLoc; q++) {
-            if (q->argName[0] == '-') {
+        int numInnerArgs = 0;
+        void *argLoc = p->argLoc;
+        argIndex += 1;
+        for (; argDescriptors[argIndex].argLoc == argLoc; argIndex += 1) {
+            if (argDescriptors[argIndex].argName[0] == '-') {
                 continue;
             }
-            strcat(buf + len, q == p + 1 ? " (" : " ");
-            sprintf(buf + strlen(buf), "-%s%s", q->argName, PrintArg(q->argType));
+            const char* pref = (numInnerArgs == 0) ? " (" : " ";
+            strcat(buf + len, pref);
+            len += strlen(pref);
+            len += snprintf(
+              buf + len,
+              MSG_SIZ - len,
+              "-%s",
+              argDescriptors[argIndex].argName);
+            len += PrintArg(buf + len, MSG_SIZ - len, argDescriptors[argIndex].argType);
+            numInnerArgs += 1;
         }
-        if (q != p + 1) {
+        if (numInnerArgs > 0) {
             strcat(buf + len, ")");
+            len += 1;
         }
-        len = strlen(buf);
         if (len > 39) {
-            len = 0, printf("%s\n", buf);
+            printf("%s\n", buf);
+            len = 0;
         } else {
             while (len < 39) {
-                buf[len++] = ' ';
+                buf[len] = ' ';
+                len += 1;
             }
         }
-        p = q;
     }
-    if (len) {
-        buf[len] = NULLCHAR, printf("%s\n", buf);
+    if (len > 0) {
+      printf("%s\n", buf);
+      buf[len] = NULLCHAR;
     }
 }
 
